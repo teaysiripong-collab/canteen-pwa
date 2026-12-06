@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
+// Expiry dates are relative to today: fixed dates silently expire and turn these tests red.
+import { addDays, todayIso } from "@/lib/date";
 import { PERMISSIONS, type PermissionCode, type RoleCode } from "@/lib/permissions";
 
 /**
@@ -187,7 +189,7 @@ beforeEach(async () => {
     lotNumber: `TF-LATER-${Date.now()}`,
     receivedBaseQty: 100,
     unitCost: 160,
-    expiryDate: "2026-09-30",
+    expiryDate: addDays(todayIso(), 60),
   });
   const soon = await createLot({
     organizationId: actor.organizationId,
@@ -195,7 +197,7 @@ beforeEach(async () => {
     lotNumber: `TF-SOON-${Date.now()}`,
     receivedBaseQty: 100,
     unitCost: 165,
-    expiryDate: "2026-08-20",
+    expiryDate: addDays(todayIso(), 20),
   });
 
   lotLater = later.id;

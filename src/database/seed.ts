@@ -548,6 +548,10 @@ async function main() {
   console.log(`Sign in with: ${seededUsers.map((user) => user.email).join(", ")}`);
 
   await client.end();
+  // The opening-stock step goes through the ledger service, which opens the app's shared
+  // pool. Left open, that pool keeps Node alive and `npm run db:seed` never returns.
+  const { sqlClient } = await import("./client");
+  await sqlClient.end();
 }
 
 main().catch((error) => {
