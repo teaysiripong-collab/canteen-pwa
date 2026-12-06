@@ -309,6 +309,7 @@ export function PriceImporter({ defaultEffectiveFrom }: { defaultEffectiveFrom: 
             </Button>
             <Button
               size="lg"
+              className="shrink-0 whitespace-nowrap"
               onClick={save}
               loading={saving}
               disabled={okRows.length === 0 || nameTh.trim() === "" || effectiveFrom === ""}

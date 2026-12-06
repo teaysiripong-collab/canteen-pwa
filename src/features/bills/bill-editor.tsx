@@ -315,8 +315,8 @@ export function BillEditor({
                       <Button
                         type="button"
                         variant="ghost"
-                        size="iconSm"
-                        className="lg:hidden"
+                        size="icon"
+                        className="-mr-2 -mt-2 lg:hidden"
                         aria-label={`ลบ ${item?.nameTh ?? ""}`}
                         onClick={() => removeLine(line.key)}
                       >
@@ -438,7 +438,7 @@ export function BillEditor({
                         </label>
                         <Input
                           id={`note-${line.key}`}
-                          className="h-9 w-32"
+                          className="h-11 w-32 lg:h-9"
                           maxLength={60}
                           placeholder="เช่น 08.00"
                           value={line.deliveryNote}
@@ -505,7 +505,7 @@ export function BillEditor({
             </p>
             <p className="font-semibold tabular-nums text-ink">รวม {formatMoney(total)}</p>
           </div>
-          <Button size="lg" onClick={save} disabled={!canSave || (!dirty && !!billId)} loading={pending}>
+          <Button size="lg" className="shrink-0 whitespace-nowrap" onClick={save} disabled={!canSave || (!dirty && !!billId)} loading={pending}>
             {pending ? "กำลังบันทึก..." : billId ? "บันทึกร่าง" : "สร้างบิล"}
           </Button>
         </div>
