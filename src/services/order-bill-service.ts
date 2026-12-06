@@ -945,3 +945,77 @@ export async function getVendorOrderSheet(
 
   return { dates, rows, periods, draftsInRange, closedWeekdays };
 }
+
+// ---------------------------------------------------------------------------------------
+// Excel downloads — permission-checked and audited like the report exports
+// ---------------------------------------------------------------------------------------
+
+export async function exportOrderBillWorkbook(billId: string) {
+  const user = await requirePermission(PERMISSIONS.BILL_VIEW);
+  const { buildBillWorkbook } = await import("@/lib/excel/bill-workbook");
+  const { ORDER_BILL_STATUS_LABELS_TH } = await import("@/schemas/order-bill");
+  const detail = await getOrderBillDetail(user, billId);
+
+  const buffer = await buildBillWorkbook({
+    title: {
+      locationName: detail.bill.locationName,
+      slotName: detail.bill.slotName,
+      billDate: detail.bill.billDate,
+      status: ORDER_BILL_STATUS_LABELS_TH[detail.bill.status],
+    },
+    periods: detail.periods,
+    lines: detail.lines,
+    total: detail.total,
+  });
+
+  await writeAuditLog(db, {
+    organizationId: user.organizationId,
+    userId: user.id,
+    action: "EXPORT",
+    entityType: "order_bill",
+    entityId: billId,
+    afterData: { format: "xlsx", lines: detail.lines.length },
+  });
+
+  const slotCode = detail.bill.slotName.replace(/[^0-9]/g, "").slice(0, 4) || "slot";
+  return { buffer, filename: `bill_${detail.bill.locationCode}_${detail.bill.billDate}_${slotCode}.xlsx` };
+}
+
+export async function exportVendorWorkbook(filters: {
+  supplierId: string;
+  from: string;
+  to: string;
+  locationId?: string;
+}) {
+  const user = await requirePermission(PERMISSIONS.BILL_VIEW);
+  const { buildVendorWorkbook } = await import("@/lib/excel/bill-workbook");
+
+  const [supplier] = await db
+    .select({ id: suppliers.id, code: suppliers.code, nameTh: suppliers.nameTh })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, filters.supplierId), eq(suppliers.organizationId, user.organizationId)))
+    .limit(1);
+  if (!supplier) throw new AppError("NOT_FOUND", "ไม่พบผู้ขาย");
+
+  const sheet = await getVendorOrderSheet(user.organizationId, filters);
+  const buffer = await buildVendorWorkbook({
+    supplierName: supplier.nameTh,
+    from: filters.from,
+    to: filters.to,
+    periods: sheet.periods,
+    dates: sheet.dates,
+    rows: sheet.rows,
+  });
+
+  await writeAuditLog(db, {
+    organizationId: user.organizationId,
+    userId: user.id,
+    action: "EXPORT",
+    entityType: "vendor_order_sheet",
+    entityId: supplier.id,
+    afterData: { format: "xlsx", from: filters.from, to: filters.to, rows: sheet.rows.length },
+  });
+
+  const safeCode = supplier.code.replace(/[^A-Za-z0-9_-]/g, "");
+  return { buffer, filename: `order_${safeCode}_${filters.from}_${filters.to}.xlsx` };
+}

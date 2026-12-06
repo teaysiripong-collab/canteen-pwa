@@ -44,6 +44,15 @@ export const SIDEBAR_GROUPS: NavGroup[] = [
     ],
   },
   {
+    label: "บิลสั่งวัตถุดิบ",
+    items: [
+      { label: "บิลรายวัน", href: "/bills", permission: PERMISSIONS.BILL_VIEW },
+      { label: "สรุปบิลทั้งวัน", href: "/bills/summary", permission: PERMISSIONS.BILL_VIEW },
+      { label: "ใบสั่งของผู้ขาย", href: "/bills/vendor", permission: PERMISSIONS.BILL_VIEW },
+      { label: "รายการราคา", href: "/prices", permission: PERMISSIONS.BILL_VIEW },
+    ],
+  },
+  {
     label: "จัดซื้อ",
     items: [
       { label: "วางแผนสั่งซื้อ", href: "/purchasing/planner", permission: PERMISSIONS.PO_VIEW },

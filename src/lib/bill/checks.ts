@@ -20,6 +20,7 @@ export type CheckCode =
   | "NO_PRICE"
   | "UNIT_NOT_PRICED"
   | "PRICE_DIFFERS_FROM_LIST"
+  | "PRICE_NOT_IN_LIST"
   | "IN_RECIPE_NOT_IN_BILL"
   | "IN_PREVIOUS_NOT_IN_BILL"
   | "NEW_SINCE_PREVIOUS"
@@ -135,6 +136,15 @@ export function checkBill(context: CheckContext): CheckFinding[] {
         message: `${where}: ราคาในบิล ${trim(line.unitPrice)} ไม่ตรงกับรายการราคา ${trim(
           sameUnit.unitPrice,
         )} บาท/${sameUnit.unitName}`,
+      });
+    } else if (!sameUnit) {
+      // A typed price with nothing to compare it to: allowed, but someone should look once.
+      findings.push({
+        code: "PRICE_NOT_IN_LIST",
+        severity: "WARNING",
+        menuId: line.menuId,
+        itemId: line.itemId,
+        message: `${where}: ราคา ${trim(line.unitPrice)} บาท/${line.unitName} กรอกเอง ไม่มีในรายการราคาให้เทียบ`,
       });
     }
   }

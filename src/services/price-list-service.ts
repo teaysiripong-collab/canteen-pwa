@@ -1,8 +1,10 @@
 import { and, asc, count, desc, eq, inArray, lte, sql } from "drizzle-orm";
 import { db, type DbExecutor } from "@/database/client";
-import { items, priceListItems, priceLists, units, users } from "@/database/schema";
+import { itemAliases, items, priceListItems, priceLists, units, users } from "@/database/schema";
 import { requirePermission } from "@/lib/auth/session";
 import type { PriceQuote } from "@/lib/bill/checks";
+import { matchPriceRows, suggestMapping, type ColumnMapping } from "@/lib/excel/price-import";
+import { readSpreadsheet } from "@/lib/excel/read-spreadsheet";
 import { AppError } from "@/lib/errors";
 import { PERMISSIONS } from "@/lib/permissions";
 import { toNumericString } from "@/lib/quantity";
@@ -167,3 +169,62 @@ export async function getPriceList(organizationId: string, priceListId: string) 
 
   return { ...list, lines };
 }
+
+/**
+ * Reads an uploaded price file and matches it against items and units. Nothing is written:
+ * the result is shown for review, and only the rows the person then confirms are saved by
+ * `createPriceList`. The uploaded file is neither stored nor modified.
+ */
+export async function previewPriceImport(bytes: Uint8Array, mapping?: ColumnMapping) {
+  const user = await requirePermission(PERMISSIONS.PRICE_LIST_MANAGE);
+
+  const read = await readSpreadsheet(bytes);
+  if (!read.ok) throw new AppError("VALIDATION", read.message);
+
+  const columnCount = Math.max(0, ...read.rows.slice(0, 50).map((row) => row.length));
+  const effectiveMapping = mapping ?? suggestMapping(read.rows);
+  if (!effectiveMapping) {
+    return {
+      sheetName: read.sheetName,
+      format: read.format,
+      sample: read.rows.slice(0, 8),
+      columnCount,
+      mapping: null,
+      result: null,
+    };
+  }
+
+  const [itemRows, aliasRows, unitRows] = await Promise.all([
+    db
+      .select({ id: items.id, code: items.code, nameTh: items.nameTh })
+      .from(items)
+      .where(and(eq(items.organizationId, user.organizationId), eq(items.isActive, true))),
+    db
+      .select({ itemId: itemAliases.itemId, alias: itemAliases.alias })
+      .from(itemAliases)
+      .innerJoin(items, eq(items.id, itemAliases.itemId))
+      .where(eq(items.organizationId, user.organizationId)),
+    db.select({ id: units.id, code: units.code, nameTh: units.nameTh }).from(units).where(eq(units.isActive, true)),
+  ]);
+
+  const aliasesByItem = new Map<string, string[]>();
+  for (const row of aliasRows) aliasesByItem.set(row.itemId, [...(aliasesByItem.get(row.itemId) ?? []), row.alias]);
+
+  const result = matchPriceRows({
+    rows: read.rows,
+    mapping: effectiveMapping,
+    items: itemRows.map((item) => ({ ...item, aliases: aliasesByItem.get(item.id) ?? [] })),
+    units: unitRows,
+  });
+
+  return {
+    sheetName: read.sheetName,
+    format: read.format,
+    sample: read.rows.slice(0, 8),
+    columnCount,
+    mapping: effectiveMapping,
+    result,
+  };
+}
+
+export type PriceImportPreview = Awaited<ReturnType<typeof previewPriceImport>>;

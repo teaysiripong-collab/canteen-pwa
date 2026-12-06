@@ -7,6 +7,10 @@ import { cn } from "@/lib/utils";
 
 export function Sidebar({ permissions }: { permissions: string[] }) {
   const pathname = usePathname();
+  // The most specific link wins, so /bills/vendor lights "ใบสั่งของผู้ขาย" and not "บิลรายวัน" too.
+  const activeHref = SIDEBAR_GROUPS.flatMap((group) => group.items.map((item) => item.href))
+    .filter((href) => pathname === href || pathname.startsWith(`${href}/`))
+    .sort((a, b) => b.length - a.length)[0];
 
   return (
     <nav
@@ -29,7 +33,7 @@ export function Sidebar({ permissions }: { permissions: string[] }) {
             </p>
             <ul className="flex flex-col gap-0.5">
               {items.map((item) => {
-                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                const active = item.href === activeHref;
 
                 return (
                   <li key={item.href}>

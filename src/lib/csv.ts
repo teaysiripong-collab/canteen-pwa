@@ -1,3 +1,5 @@
+import { neutralizeFormula } from "@/lib/excel/safe-cell";
+
 /**
  * CSV for spreadsheets that will be opened in Thai Excel.
  *
@@ -17,7 +19,9 @@ const BOM = "﻿";
 
 function escape(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '""';
-  return `"${String(value).replaceAll('"', '""')}"`;
+  // Text that Excel would run as a formula is neutralised first; see safe-cell.ts.
+  const text = typeof value === "string" ? neutralizeFormula(value) : String(value);
+  return `"${text.replaceAll('"', '""')}"`;
 }
 
 export function toCsv<T>(rows: readonly T[], columns: readonly CsvColumn<T>[]): string {

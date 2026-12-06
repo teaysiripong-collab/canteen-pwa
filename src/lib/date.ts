@@ -30,3 +30,16 @@ export function daysBetween(from: string, to: string): number {
   const end = Date.parse(`${to}T00:00:00Z`);
   return Math.round((end - start) / 86_400_000);
 }
+
+const thaiDateFormatter = new Intl.DateTimeFormat("th-TH", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
+/** "พ. 10 มี.ค. 2574" — a YYYY-MM-DD business date as Thai staff read it (Buddhist year). */
+export function formatThaiDate(isoDate: string): string {
+  return thaiDateFormatter.format(new Date(`${isoDate}T00:00:00Z`));
+}

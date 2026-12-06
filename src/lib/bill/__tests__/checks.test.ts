@@ -65,6 +65,13 @@ describe("checkBill — price and unit", () => {
     expect(hasBlockingFindings(findings)).toBe(false);
   });
 
+  it("warns, without blocking, when a typed price has no list price to compare against", () => {
+    const findings = checkBill(context({ lines: [line({ unitPrice: "92", priceOverridden: true })], prices: new Map() }));
+    expect(findings.map((f) => f.code)).toEqual(["PRICE_NOT_IN_LIST"]);
+    expect(findings[0]!.message).toContain("92");
+    expect(hasBlockingFindings(findings)).toBe(false);
+  });
+
   it("does not compare 106.0000 and 106 as different prices", () => {
     expect(codes(context({ lines: [line({ unitPrice: "106" })] }))).toEqual([]);
   });
