@@ -1,5 +1,6 @@
 import { PageHeader } from "@/components/ui/page-header";
 import {
+  BillSettingsPanel,
   DocumentPrefixPanel,
   ExpiryThresholdPanel,
   NegativeStockPanel,
@@ -24,6 +25,7 @@ export default async function SettingsPage() {
       <ExpiryThresholdPanel days={settings.expiryAlertDays} />
       <DocumentPrefixPanel prefixes={settings.documentPrefixes} />
       <NegativeStockPanel allowed={settings.allowNegativeStock} />
+      <BillSettingsPanel budget={settings.billDailyBudget} closedWeekdays={settings.deliveryClosedWeekdays} />
 
       <p className="text-xs text-ink-subtle">
         ค่าที่ตั้งไว้ถูกตรวจด้วย schema เดียวกับตอนอ่าน ค่าที่ผิดรูปแบบจึงบันทึกไม่ได้ตั้งแต่แรก

@@ -5,7 +5,7 @@
 Mobile-first สำหรับพนักงานหน้างาน และมี Desktop Control Center สำหรับหัวหน้าแผนก/ผู้ดูแลระบบ
 
 > **สถานะปัจจุบัน: ครบทุกโมดูลของ V1 และรันได้จริงบนฐานข้อมูลจริง**
-> ตั้งแต่ ledger, FEFO, รับ/เบิก/โอน, BOM, แผนเมนู, จัดซื้อ, ต้นทุน, ผู้ช่วย AI, แจ้งเตือน, ตรวจนับ, ของเสีย, ตั้งค่า ไปจนถึงรายงาน + export และ Google Sheets — 158 unit tests + 248 integration tests ผ่านทั้งหมด
+> ตั้งแต่ ledger, FEFO, รับ/เบิก/โอน, BOM, แผนเมนู, จัดซื้อ, ต้นทุน, ผู้ช่วย AI, แจ้งเตือน, ตรวจนับ, ของเสีย, ตั้งค่า, รายงาน + export, Google Sheets ไปจนถึง **บิลสั่งวัตถุดิบรายวัน + นำเข้าราคาจาก Excel** (หัวข้อ 27) — unit, integration และ E2E ผ่านทั้งหมด ดูตัวเลขที่รันจริงใน [`docs/test-report.md`](docs/test-report.md)
 >
 > ส่วนเดียวที่ยังยืนยันกับของจริงไม่ได้คือ **การเขียนลง Google Sheets** เพราะต้องใช้ credential ของบัญชี Google จริง — ขั้นตอนเซ็น JWT ยืนยันกับ endpoint จริงของ Google แล้ว (ถูกปฏิเสธด้วย `account not found` ไม่ใช่ signature ผิด) ส่วนที่เหลือของ flow ทดสอบครบผ่าน transport ที่ inject เข้าไป
 
@@ -95,6 +95,7 @@ curl http://localhost:3000/api/health
 | `GOOGLE_SERVICE_ACCOUNT_EMAIL` / `GOOGLE_PRIVATE_KEY` / `GOOGLE_SHEET_ID` | ไม่บังคับ | Google Sheets export — ถ้าไม่ตั้ง ปุ่มส่งจะไม่ขึ้น ส่วน CSV ใช้ได้ตามปกติ |
 | `ANTHROPIC_API_KEY` | ไม่บังคับ | เพิ่มโหมด AI ให้ผู้ช่วย — ถ้าไม่ตั้ง `/copilot` ยังใช้โหมดในระบบฟรี อ่านข้อมูลจริงได้ตามปกติ |
 | `ALLOW_DEV_AUTH` | local เท่านั้น | `true` = เข้าสู่ระบบด้วยอีเมลอย่างเดียว |
+| `TEST_DATABASE_URL` | เทสเท่านั้น | ฐานข้อมูลแยกสำหรับ integration/E2E ชื่อต้องมีคำว่า `test` — เทสจะไม่ยอมรันกับฐานอื่น |
 
 **`ALLOW_DEV_AUTH` ถูกปิดตายเมื่อ `NODE_ENV=production`** — ตรวจสอบใน `src/lib/supabase/config.ts` จึงไม่มีทางกลายเป็นช่องโหว่บน production
 
@@ -108,6 +109,7 @@ curl http://localhost:3000/api/health
 | `manager@canteen.local` | MANAGER — ผู้จัดการโรงอาหาร |
 | `store@canteen.local` | STORE — พนักงานคลัง |
 | `staff@canteen.local` | STAFF — พนักงานหน้างาน |
+| `viewer@canteen.local` | VIEWER — ผู้ดูข้อมูล (อ่านอย่างเดียว) |
 
 `npm run db:seed` รันซ้ำได้และ **converge** — บัญชีตัวอย่างเก่า (`@canteen.local`) ที่ไม่อยู่ในรายการนี้ และ role/meal period ที่ถูกถอดออกจาก catalogue จะถูกลบทิ้ง
 
@@ -170,9 +172,10 @@ Role เป็นเพียง "ชุดของ permission" — ระบ�
 
 | Role | ทำอะไรได้ |
 | --- | --- |
+| **VIEWER** (ผู้ดูข้อมูล) | ดูได้อย่างเดียว: ข้อมูลหลัก สต๊อก เมนู/สูตร ใบสั่งซื้อ บิล ต้นทุน รายงาน — ไม่มีสิทธิ์เขียนใด ๆ |
 | **STAFF** (พนักงานหน้างาน) | ดูข้อมูลหลัก/สต๊อก, รับของ, เบิกของ, โอนของ |
-| **STORE** (พนักงานคลัง) | + ปรับปรุงสต๊อก, แก้จำนวนตอนเบิก, ตรวจนับ, ดูใบสั่งซื้อ, ดูรายงาน |
-| **MANAGER** (ผู้จัดการโรงอาหาร) | + จัดการวัตถุดิบ/เมนู/BOM, PO และการอนุมัติ, ดูต้นทุน, override FEFO |
+| **STORE** (พนักงานคลัง) | + ปรับปรุงสต๊อก, แก้จำนวนตอนเบิก, ตรวจนับ, ดูใบสั่งซื้อ, ดูรายงาน, ทำ/แก้บิลสั่งวัตถุดิบ |
+| **MANAGER** (ผู้จัดการโรงอาหาร) | + จัดการวัตถุดิบ/เมนู/BOM, PO และการอนุมัติ, ดูต้นทุน, override FEFO, ยืนยัน/เปิดแก้บิล, นำเข้ารายการราคา |
 | **ADMIN** (ผู้ดูแลระบบ) | ทุกสิทธิ์ รวมถึงจัดการผู้ใช้และการตั้งค่า |
 
 `user.manage` เป็นสิทธิ์ของ ADMIN เท่านั้น — หน้า `/users` ตรวจสิทธิ์ที่ฝั่ง server ก่อน render และ service ตรวจซ้ำก่อนเขียนทุกครั้ง
@@ -591,7 +594,7 @@ BOM คือหัวใจของการเบิกและการค�
 
 ---
 
-## 24. Database tables (42 ตาราง)
+## 24. Database tables (48 ตาราง)
 
 | กลุ่ม | ตาราง |
 | --- | --- |
@@ -604,13 +607,12 @@ BOM คือหัวใจของการเบิกและการค�
 | เอกสารคลัง | `goods_receipts`, `goods_receipt_items`, `stock_issues`, `stock_issue_items`, `stock_transfers`, `stock_transfer_items` |
 | Ledger & ลอต | `inventory_lots`, `inventory_postings`, `inventory_transactions`, `stock_balances` |
 | ตรวจนับ | `stock_count_sessions`, `stock_count_items` |
-| ระบบ | `audit_logs`, `app_settings`, `sheet_sync_runs` |
+| บิลสั่งวัตถุดิบ | `order_slots`, `order_bills`, `order_bill_lines`, `order_bill_line_quantities`, `price_lists`, `price_list_items` |
+| ระบบ | `audit_logs` (append-only ระดับฐานข้อมูล — migration `0011`), `app_settings`, `sheet_sync_runs` |
 
 Recipe รองรับ version — `menu_plan_items.recipe_version_id` ผูกเวอร์ชันที่ใช้จริงไว้กับแผนเมนู ดังนั้นการแก้สูตรใหม่จะ **ไม่ทำให้ต้นทุนย้อนหลังเปลี่ยน**
 
 Meal period, จำนวนวันแจ้งเตือนหมดอายุ และ prefix เลขที่เอกสาร เก็บใน `meal_periods` / `app_settings` — ไม่ hardcode
-
-`src/services/settings-service.ts` อ่านค่าเหล่านี้แบบ type-safe ทุกคีย์ประกาศ schema และค่า fallback ไว้ ถ้าแถวหายหรือข้อมูลเพี้ยนจะตกไปใช้ค่า default แทนที่จะพังทั้งหน้า
 
 `src/services/settings-service.ts` อ่านค่าเหล่านี้แบบ type-safe ทุกคีย์ประกาศ schema และค่า fallback ไว้ ถ้าแถวหาย/ข้อมูลเพี้ยนจะตกไปใช้ค่า default แทนที่จะพังทั้งหน้า เกณฑ์แจ้งเตือนหมดอายุ default คือ 1 / 3 / 7 วัน แก้ได้ที่ `app_settings.expiry_alert_days` โดยไม่ต้อง deploy
 
@@ -620,12 +622,15 @@ Seed ใส่ meal period ไว้สองกะตามที่โรง�
 
 ## 25. Testing
 
-เทสแบ่งเป็นสองชั้น
+เทสแบ่งเป็นสามชั้น ผลรันจริงล่าสุดอยู่ใน [`docs/test-report.md`](docs/test-report.md)
 
 ```bash
-npm run test              # unit — hermetic ไม่ต้องต่อฐานข้อมูล (158 tests)
-npm run test:integration  # integration — เขียนจริงลง Postgres (248 tests)
+npm run test              # unit — hermetic ไม่ต้องต่อฐานข้อมูล
+npm run test:integration  # integration — เขียนจริงลง Postgres ที่ TEST_DATABASE_URL
+npm run test:e2e          # end-to-end — Playwright เปิดเบราว์เซอร์จริงกับ dev server ที่ชี้ฐานทดสอบ
 ```
+
+integration และ E2E **ใช้ฐานข้อมูลแยก** (`TEST_DATABASE_URL` ชื่อต้องมีคำว่า `test`) และ migrate + seed ฐานนั้นให้เองก่อนรัน จึงไม่มีข้อมูลทดสอบหลุดเข้าฐาน dev หรือ production — สร้างครั้งแรกด้วย `createdb canteen_test`
 
 **Unit** — business logic ล้วน
 
@@ -668,7 +673,13 @@ npm run test:integration  # integration — เขียนจริงลง Po
 - `waste-service.integration.test.ts` — ตัดของเสียตามลอตแล้วยอดลดจริง, ตัดเกินที่มีไม่ได้, กดซ้ำไม่ตัดซ้ำ, สาเหตุถูกเก็บและสรุปรายเดือนได้, มูลค่าคิดจากราคาลอตนั้นไม่ใช่ค่าเฉลี่ย และการตรวจสิทธิ์
 - `supplier-item-service.integration.test.ts` — MOQ / pack size / lead time, `last_price_at` ขยับเฉพาะตอนราคาเปลี่ยน, ผู้ขายหลักมีได้รายเดียวต่อวัตถุดิบ, ปิดใช้งานแทนการลบ
 
-ต้อง `npm run db:migrate && npm run db:seed` ก่อนรัน integration — เทสจะเก็บกวาดข้อมูลของตัวเองหลังรันเสร็จ
+เพิ่มเติมสำหรับบิลสั่งวัตถุดิบ
+
+- unit: `bill/checks.test.ts` (กฎตรวจบิลทุกข้อ), `bill/vendor-sheet.test.ts` (ของหมักย้ายวัน ข้ามวันหยุดส่ง ปัดแพ็กไข่ 150), `excel/excel.test.ts` (formula injection, XML 2003, ไฟล์เสีย/ใหญ่เกิน, จับคู่ชื่อ, ชื่อซ้ำราคาต่าง), `rate-limit.test.ts`
+- integration: `order-bill-service.integration.test.ts` (บันทึกทั้งบิลหรือไม่บันทึกเลย, บิลซ้ำ, optimistic lock, audit ก่อน–หลัง, ยืนยันถูกบล็อกเมื่อไม่มีราคา, ราคาใหม่ไม่กระทบบิลที่ยืนยันแล้ว, สิทธิ์, คัดลอก, ใบสั่งผู้ขาย, สรุปวันเกินงบ), `audit-log-append-only.integration.test.ts`
+- E2E: `e2e/bill-flow.spec.ts` นำเข้าราคา → ทำบิล `30+20` → ถูกบล็อกเพราะไม่มีราคา → กรอกราคา → ยืนยัน → ดาวน์โหลด Excel (ตรวจว่าเป็นตัวเลข) → ยกเลิก, ผู้ดูข้อมูลได้ 403 ที่หน้าแก้ไข, และหน้าทำบิลบนมือถือไม่ล้นจอ
+
+เทสเก็บกวาดข้อมูลของตัวเองหลังรันเสร็จ
 
 ---
 
@@ -744,7 +755,23 @@ npm run test:integration  # integration — เขียนจริงลง Po
 
 ---
 
-## 27. Roadmap
+## 27. บิลสั่งวัตถุดิบ, Docker, สำรองข้อมูล และเอกสารเพิ่มเติม
+
+บิลสั่งวัตถุดิบรายวัน (หนึ่งใบต่ออาคาร × วัน × ช่วงเวลา จัดกลุ่มตามเมนู จำนวนแบบ `30+20`) ราคาจากไฟล์ราคาประจำเดือน กฎตรวจก่อนยืนยัน สรุปทั้งวันเทียบงบ และใบสั่งของผู้ขาย (ของหมักส่งก่อน 1 วัน ปัดตามแพ็ก) — ส่งออก Excel ได้ทุกหน้า
+
+| เอกสาร | เนื้อหา |
+| --- | --- |
+| [`docs/user-guide-bills.md`](docs/user-guide-bills.md) | คู่มือผู้ใช้: นำเข้าราคา ทำบิล ตรวจ ยืนยัน ใบสั่งผู้ขาย |
+| [`docs/bills-architecture-api.md`](docs/bills-architecture-api.md) | โครงสร้างโค้ด ตาราง สิทธิ์ HTTP API และ Server Action |
+| [`docs/deploy-docker.md`](docs/deploy-docker.md) | ติดตั้งด้วย Docker + HTTPS และการแยก dev/test/prod |
+| [`docs/backup-restore.md`](docs/backup-restore.md) | สำรองและกู้คืนข้อมูล (`scripts/backup.sh`, `scripts/restore.sh`) |
+| [`docs/security-checklist.md`](docs/security-checklist.md) | รายการตรวจความปลอดภัยและสถานะ |
+| [`docs/test-report.md`](docs/test-report.md) | ผลการทดสอบที่รันจริง |
+| [`docs/limitations-and-risks.md`](docs/limitations-and-risks.md) | ข้อจำกัดและความเสี่ยงที่ยังเหลือ |
+
+---
+
+## 28. Roadmap
 
 | Phase | ขอบเขต | สถานะ |
 | --- | --- | --- |

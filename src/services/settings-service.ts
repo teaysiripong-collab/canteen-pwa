@@ -78,16 +78,21 @@ export type SettingsSnapshot = {
   expiryAlertDays: number[];
   allowNegativeStock: boolean;
   documentPrefixes: SettingValue<"document_prefixes">;
+  billDailyBudget: number | null;
+  deliveryClosedWeekdays: number[];
 };
 
 export async function getSettingsSnapshot(organizationId: string): Promise<SettingsSnapshot> {
-  const [expiryAlertDays, allowNegativeStock, documentPrefixes] = await Promise.all([
-    getExpiryThresholds(organizationId),
-    getSetting(organizationId, "allow_negative_stock"),
-    getSetting(organizationId, "document_prefixes"),
-  ]);
+  const [expiryAlertDays, allowNegativeStock, documentPrefixes, billDailyBudget, deliveryClosedWeekdays] =
+    await Promise.all([
+      getExpiryThresholds(organizationId),
+      getSetting(organizationId, "allow_negative_stock"),
+      getSetting(organizationId, "document_prefixes"),
+      getSetting(organizationId, "bill_daily_budget"),
+      getSetting(organizationId, "delivery_closed_weekdays"),
+    ]);
 
-  return { expiryAlertDays, allowNegativeStock, documentPrefixes };
+  return { expiryAlertDays, allowNegativeStock, documentPrefixes, billDailyBudget, deliveryClosedWeekdays };
 }
 
 /**

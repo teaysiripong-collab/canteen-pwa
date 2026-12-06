@@ -43,3 +43,18 @@ export async function saveNegativeStockAction(
     return toActionError(error);
   }
 }
+
+export async function saveBillSettingsAction(
+  budget: number | null,
+  closedWeekdays: number[],
+): Promise<ActionResult<{ saved: true }>> {
+  try {
+    await updateSetting("bill_daily_budget", budget);
+    await updateSetting("delivery_closed_weekdays", [...new Set(closedWeekdays)].sort());
+    revalidatePath("/settings");
+    revalidatePath("/bills", "layout");
+    return actionSuccess({ saved: true } as const);
+  } catch (error) {
+    return toActionError(error);
+  }
+}

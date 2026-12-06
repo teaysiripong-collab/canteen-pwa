@@ -8,6 +8,7 @@ import { Input, Label } from "@/components/ui/field";
 import { FormAlert } from "@/components/ui/states";
 import type { SettingsSnapshot } from "@/services/settings-service";
 import {
+  saveBillSettingsAction,
   saveDocumentPrefixesAction,
   saveExpiryThresholdsAction,
   saveNegativeStockAction,
@@ -182,6 +183,78 @@ export function NegativeStockPanel({ allowed }: { allowed: boolean }) {
             variant={value ? "danger" : "primary"}
             loading={pending}
             onClick={() => run(() => saveNegativeStockAction(value))}
+          >
+            บันทึก
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
+const WEEKDAYS_TH = ["อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์"];
+
+export function BillSettingsPanel({ budget, closedWeekdays }: { budget: number | null; closedWeekdays: number[] }) {
+  const [budgetText, setBudgetText] = useState(budget === null ? "" : String(budget));
+  const [closed, setClosed] = useState<number[]>(closedWeekdays);
+  const { error, notice, pending, run } = useSaver();
+
+  const parsed = budgetText.trim() === "" ? null : Number(budgetText.replace(/,/g, ""));
+  const budgetInvalid = parsed !== null && (!Number.isFinite(parsed) || parsed <= 0);
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>บิลสั่งวัตถุดิบ</CardTitle>
+        <CardDescription>
+          งบต่อวันใช้เตือนในหน้าสรุปบิลทั้งวัน · วันที่ไม่มีการส่งของใช้ตอนย้ายของหมักไปส่งวันก่อนหน้า
+          (เช่น ใช้ของวันจันทร์ ของหมักส่งวันเสาร์ เพราะวันอาทิตย์ไม่มีส่ง)
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4 pt-3">
+        {error ? <FormAlert message={error} /> : null}
+        {notice ? <FormAlert tone="success" message={notice} /> : null}
+
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <Label htmlFor="bill-budget">งบค่าวัตถุดิบต่อวัน (บาท)</Label>
+          <Input
+            id="bill-budget"
+            inputMode="decimal"
+            value={budgetText}
+            placeholder="เว้นว่าง = ไม่เตือน"
+            onChange={(event) => setBudgetText(event.target.value)}
+            aria-invalid={budgetInvalid}
+          />
+          {budgetInvalid ? <p className="text-xs text-critical">ใส่ตัวเลขมากกว่า 0 หรือเว้นว่าง</p> : null}
+        </div>
+
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium text-ink">วันที่ผู้ขายไม่ส่งของ</legend>
+          <div className="flex flex-wrap gap-x-5 gap-y-2">
+            {WEEKDAYS_TH.map((name, day) => (
+              <label key={day} className="flex items-center gap-2 text-sm text-ink">
+                <input
+                  type="checkbox"
+                  className="h-5 w-5 accent-[var(--color-brand)]"
+                  checked={closed.includes(day)}
+                  disabled={!closed.includes(day) && closed.length >= 6}
+                  onChange={(event) =>
+                    setClosed((current) =>
+                      event.target.checked ? [...current, day] : current.filter((value) => value !== day),
+                    )
+                  }
+                />
+                {name}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <Button
+            loading={pending}
+            disabled={budgetInvalid}
+            onClick={() => run(() => saveBillSettingsAction(parsed, closed))}
           >
             บันทึก
           </Button>
