@@ -33,6 +33,12 @@ export const PERMISSIONS = {
   PO_MANAGE: "po.manage",
   PO_APPROVE: "po.approve",
 
+  // order bills (บิลสั่งวัตถุดิบ) and the price lists they are priced from
+  BILL_VIEW: "bill.view",
+  BILL_MANAGE: "bill.manage",
+  BILL_CONFIRM: "bill.confirm",
+  PRICE_LIST_MANAGE: "price_list.manage",
+
   // cost & reporting
   COST_VIEW: "cost.view",
   REPORT_VIEW: "report.view",
@@ -69,6 +75,10 @@ export const PERMISSION_LABELS_TH: Record<PermissionCode, string> = {
   [PERMISSIONS.PO_VIEW]: "ดูใบสั่งซื้อ",
   [PERMISSIONS.PO_MANAGE]: "จัดการใบสั่งซื้อ",
   [PERMISSIONS.PO_APPROVE]: "อนุมัติใบสั่งซื้อ",
+  [PERMISSIONS.BILL_VIEW]: "ดูบิลสั่งวัตถุดิบ",
+  [PERMISSIONS.BILL_MANAGE]: "ทำบิลสั่งวัตถุดิบ",
+  [PERMISSIONS.BILL_CONFIRM]: "ยืนยัน/เปิดแก้บิลสั่งวัตถุดิบ",
+  [PERMISSIONS.PRICE_LIST_MANAGE]: "นำเข้าราคาวัตถุดิบ",
   [PERMISSIONS.COST_VIEW]: "ดูต้นทุน",
   [PERMISSIONS.REPORT_VIEW]: "ดูรายงาน",
   [PERMISSIONS.REPORT_EXPORT]: "ส่งออกรายงาน",
@@ -82,6 +92,7 @@ export const PERMISSION_MODULES: Record<PermissionCode, string> = Object.fromEnt
 ) as Record<PermissionCode, string>;
 
 export const ROLES = {
+  VIEWER: "VIEWER",
   STAFF: "STAFF",
   STORE: "STORE",
   MANAGER: "MANAGER",
@@ -89,6 +100,23 @@ export const ROLES = {
 } as const;
 
 export type RoleCode = (typeof ROLES)[keyof typeof ROLES];
+
+/**
+ * Read-only: sees master data, stock, menus, bills and cost, changes nothing. For auditors and
+ * for people who need the figures without being able to move them.
+ */
+const VIEWER_PERMISSIONS: PermissionCode[] = [
+  PERMISSIONS.ITEM_VIEW,
+  PERMISSIONS.LOCATION_VIEW,
+  PERMISSIONS.SUPPLIER_VIEW,
+  PERMISSIONS.MENU_VIEW,
+  PERMISSIONS.RECIPE_VIEW,
+  PERMISSIONS.STOCK_VIEW,
+  PERMISSIONS.PO_VIEW,
+  PERMISSIONS.BILL_VIEW,
+  PERMISSIONS.COST_VIEW,
+  PERMISSIONS.REPORT_VIEW,
+];
 
 /** Frontline kitchen staff: they move stock, they never maintain master data. */
 const STAFF_PERMISSIONS: PermissionCode[] = [
@@ -110,6 +138,8 @@ const STORE_PERMISSIONS: PermissionCode[] = [
   PERMISSIONS.ADJUSTMENT_CREATE,
   PERMISSIONS.STOCK_COUNT_CREATE,
   PERMISSIONS.PO_VIEW,
+  PERMISSIONS.BILL_VIEW,
+  PERMISSIONS.BILL_MANAGE,
   PERMISSIONS.REPORT_VIEW,
 ];
 
@@ -125,6 +155,8 @@ const MANAGER_PERMISSIONS: PermissionCode[] = [
   PERMISSIONS.STOCK_COUNT_APPROVE,
   PERMISSIONS.PO_MANAGE,
   PERMISSIONS.PO_APPROVE,
+  PERMISSIONS.BILL_CONFIRM,
+  PERMISSIONS.PRICE_LIST_MANAGE,
   PERMISSIONS.COST_VIEW,
   PERMISSIONS.REPORT_EXPORT,
 ];
@@ -132,6 +164,7 @@ const MANAGER_PERMISSIONS: PermissionCode[] = [
 const ADMIN_PERMISSIONS: PermissionCode[] = Object.values(PERMISSIONS);
 
 export const ROLE_PERMISSIONS: Record<RoleCode, PermissionCode[]> = {
+  [ROLES.VIEWER]: VIEWER_PERMISSIONS,
   [ROLES.STAFF]: STAFF_PERMISSIONS,
   [ROLES.STORE]: STORE_PERMISSIONS,
   [ROLES.MANAGER]: MANAGER_PERMISSIONS,
@@ -139,6 +172,7 @@ export const ROLE_PERMISSIONS: Record<RoleCode, PermissionCode[]> = {
 };
 
 export const ROLE_LABELS_TH: Record<RoleCode, string> = {
+  [ROLES.VIEWER]: "ผู้ดูข้อมูล (อ่านอย่างเดียว)",
   [ROLES.STAFF]: "พนักงานหน้างาน",
   [ROLES.STORE]: "พนักงานคลัง",
   [ROLES.MANAGER]: "ผู้จัดการโรงอาหาร",
@@ -146,6 +180,7 @@ export const ROLE_LABELS_TH: Record<RoleCode, string> = {
 };
 
 export const ROLE_RANKS: Record<RoleCode, number> = {
+  [ROLES.VIEWER]: 5,
   [ROLES.STAFF]: 10,
   [ROLES.STORE]: 20,
   [ROLES.MANAGER]: 30,

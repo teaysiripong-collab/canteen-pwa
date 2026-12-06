@@ -4,6 +4,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { ROLES } from "../lib/permissions";
 import {
+  upsertDefaultOrderSlots,
   upsertDefaultSettings,
   upsertMealPeriods,
   upsertOrganization,
@@ -58,6 +59,7 @@ async function main() {
     const roleIds = await upsertRolesAndPermissions(db);
     await upsertMealPeriods(db, organization.id);
     await upsertDefaultSettings(db, organization.id);
+    await upsertDefaultOrderSlots(db, organization.id);
 
     const existing = await db
       .select({ id: schema.users.id })

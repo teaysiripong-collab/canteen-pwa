@@ -46,3 +46,20 @@ describe("quantity arithmetic", () => {
     expect(() => toNumericString("abc")).toThrow();
   });
 });
+
+describe("large products stay exact", () => {
+  it("multiplies a large price by a large quantity without float drift", async () => {
+    const { mulQty } = await import("../quantity");
+    // 123456.7891 × 98765.4321 = 12193263121.14007011 exactly
+    expect(mulQty("123456.7891", "98765.4321")).toBe("12193263121.1401");
+  });
+
+  it("rounds half away from zero, for negatives too", async () => {
+    const { mulQty, divQty } = await import("../quantity");
+    expect(mulQty("0.0001", "0.5")).toBe("0.0001");
+    expect(mulQty("-0.0001", "0.5")).toBe("-0.0001");
+    expect(divQty("1", "3")).toBe("0.3333");
+    expect(divQty("2", "3")).toBe("0.6667");
+    expect(divQty("-2", "3")).toBe("-0.6667");
+  });
+});

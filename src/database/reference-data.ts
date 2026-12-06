@@ -220,6 +220,11 @@ export async function upsertDefaultSettings(db: Db, organizationId: string) {
       description: "Prefix used when generating document numbers",
     },
     {
+      key: "delivery_closed_weekdays",
+      value: [0],
+      description: "Weekdays suppliers do not deliver (0 = Sunday)",
+    },
+    {
       key: "allow_negative_stock",
       value: false,
       description: "Issuing more than the balance is rejected when false",
@@ -234,4 +239,31 @@ export async function upsertDefaultSettings(db: Db, organizationId: string) {
       // not have it reset by the next deploy's bootstrap run.
       .onConflictDoNothing();
   }
+}
+
+/**
+ * Default service windows for order bills. Only inserted when an organization has none, so
+ * windows an operator renamed or switched off are never reset by a later bootstrap run.
+ */
+export async function upsertDefaultOrderSlots(db: Db, organizationId: string) {
+  const existing = await db
+    .select({ id: schema.orderSlots.id })
+    .from(schema.orderSlots)
+    .where(eq(schema.orderSlots.organizationId, organizationId))
+    .limit(1);
+  if (existing.length > 0) return;
+
+  const slots = [
+    { code: "S0600", nameTh: "06.00-07.00", sortOrder: 1 },
+    { code: "S1030", nameTh: "10.30-13.00", sortOrder: 2 },
+    { code: "S1400", nameTh: "14.00-15.00", sortOrder: 3 },
+    { code: "S1730", nameTh: "17.30-19.30", sortOrder: 4 },
+    { code: "S2200", nameTh: "22.00-23.00", sortOrder: 5 },
+    { code: "S0130", nameTh: "01.30-03.30", sortOrder: 6 },
+  ];
+
+  await db
+    .insert(schema.orderSlots)
+    .values(slots.map((slot) => ({ organizationId, ...slot })))
+    .onConflictDoNothing();
 }

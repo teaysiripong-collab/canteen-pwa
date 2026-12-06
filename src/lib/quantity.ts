@@ -34,8 +34,23 @@ export function subQty(a: Numeric, b: Numeric): string {
   return fromScaled(toScaled(a) - toScaled(b));
 }
 
+const SCALE_BIG = BigInt(SCALE_FACTOR);
+
+/**
+ * Integer division rounded half away from zero. Products of two scaled values pass 2^53 as
+ * soon as a price in the thousands meets a quantity in the tens of thousands, so the
+ * intermediate value is a BigInt rather than a float that would quietly lose digits.
+ */
+function roundedDiv(numerator: bigint, denominator: bigint): number {
+  const negative = numerator < 0n !== denominator < 0n;
+  const n = numerator < 0n ? -numerator : numerator;
+  const d = denominator < 0n ? -denominator : denominator;
+  const rounded = (n * 2n + d) / (d * 2n);
+  return Number(negative ? -rounded : rounded);
+}
+
 export function mulQty(a: Numeric, b: Numeric): string {
-  return fromScaled(Math.round((toScaled(a) * toScaled(b)) / SCALE_FACTOR));
+  return fromScaled(roundedDiv(BigInt(toScaled(a)) * BigInt(toScaled(b)), SCALE_BIG));
 }
 
 export function divQty(a: Numeric, b: Numeric): string {
@@ -43,7 +58,7 @@ export function divQty(a: Numeric, b: Numeric): string {
   if (divisor === 0) {
     throw new Error("Division by zero");
   }
-  return fromScaled(Math.round((toScaled(a) * SCALE_FACTOR) / divisor));
+  return fromScaled(roundedDiv(BigInt(toScaled(a)) * SCALE_BIG, BigInt(divisor)));
 }
 
 export function sumQty(values: Numeric[]): string {

@@ -81,6 +81,12 @@ export const menuPlanStatusEnum = pgEnum("menu_plan_status", [
   "CANCELLED",
 ]);
 
+/**
+ * An order bill is edited as a DRAFT and frozen when CONFIRMED. A confirmed bill can be
+ * reopened by someone allowed to confirm, with a reason that lands in the audit log.
+ */
+export const orderBillStatusEnum = pgEnum("order_bill_status", ["DRAFT", "CONFIRMED", "CANCELLED"]);
+
 export const stockCountStatusEnum = pgEnum("stock_count_status", [
   "OPEN",
   "COUNTED",

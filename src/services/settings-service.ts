@@ -17,6 +17,19 @@ const SETTINGS = {
     schema: z.boolean(),
     fallback: false,
   },
+  /**
+   * Daily bill total (all windows of one building) above which the day summary lists the
+   * most expensive menus. Null = no budget line.
+   */
+  bill_daily_budget: {
+    schema: z.number().positive().max(100_000_000).nullable(),
+    fallback: null,
+  },
+  /** Weekdays suppliers do not deliver (0 = Sunday); "deliver the day before" skips them. */
+  delivery_closed_weekdays: {
+    schema: z.array(z.number().int().min(0).max(6)).max(6),
+    fallback: [] as number[],
+  },
   document_prefixes: {
     schema: z.object({
       goodsReceipt: z.string(),

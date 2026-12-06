@@ -5,6 +5,7 @@ import postgres from "postgres";
 import { ROLES, type RoleCode } from "../lib/permissions";
 import * as schema from "./schema";
 import {
+  upsertDefaultOrderSlots,
   upsertDefaultSettings,
   upsertMealPeriods,
   upsertOrganization,
@@ -266,6 +267,7 @@ async function seedUsers(
     { email: "manager@canteen.local", fullName: "ผู้จัดการโรงอาหาร", role: ROLES.MANAGER, location: "B16" },
     { email: "store@canteen.local", fullName: "พนักงานคลัง B16", role: ROLES.STORE, location: "B16" },
     { email: "staff@canteen.local", fullName: "พนักงานหน้างาน B1", role: ROLES.STAFF, location: "B1" },
+    { email: "viewer@canteen.local", fullName: "ผู้ดูข้อมูล", role: ROLES.VIEWER, location: "B16" },
   ];
 
   // Only the seeded demo accounts (@canteen.local) are pruned; real users are never touched.
@@ -534,6 +536,7 @@ async function main() {
   await upsertMealPeriods(db, organization.id);
   await seedDemoMenus(db, organization.id);
   await upsertDefaultSettings(db, organization.id);
+  await upsertDefaultOrderSlots(db, organization.id);
   const openingPostings = await seedOpeningStock(db, organization.id, items, locations);
   const recipeLines = await seedRecipes(db, organization.id, items, units);
 

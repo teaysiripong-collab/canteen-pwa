@@ -6,6 +6,7 @@ export * from "./menu";
 export * from "./recipe";
 export * from "./menu-plan";
 export * from "./purchasing";
+export * from "./order-bill";
 export * from "./inventory-documents";
 export * from "./inventory";
 export * from "./system";
