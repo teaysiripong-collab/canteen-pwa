@@ -6,6 +6,8 @@ import { actionSuccess, AppError, toActionError, type ActionResult } from "@/lib
 import { toValidationError } from "@/lib/form-data";
 import { MAX_UPLOAD_BYTES } from "@/lib/excel/read-spreadsheet";
 import { priceListInputSchema } from "@/schemas/order-bill";
+import { getCurrentUser } from "@/lib/auth/session";
+import { RateLimiter, thaiRetryMessage } from "@/lib/rate-limit";
 import { createPriceList, previewPriceImport, type PriceImportPreview } from "@/services/price-list-service";
 
 const mappingSchema = z.object({
@@ -16,11 +18,20 @@ const mappingSchema = z.object({
   startRow: z.coerce.number().int().min(1).max(10_000),
 });
 
+// Parsing a 5 MB workbook is the most expensive request in the app: 20 per person per 10 minutes.
+const uploads = new RateLimiter({ limit: 20, windowMs: 10 * 60_000 });
+
 /** Reads the file and returns the review table. Writes nothing. */
 export async function previewPriceImportAction(
   formData: FormData,
 ): Promise<ActionResult<PriceImportPreview & { fileName: string }>> {
   try {
+    const user = await getCurrentUser();
+    if (user) {
+      const check = uploads.hit(user.id);
+      if (!check.ok) throw new AppError("RATE_LIMITED", thaiRetryMessage(check.retryAfterSeconds));
+    }
+
     const file = formData.get("file");
     if (!(file instanceof File) || file.size === 0) throw new AppError("VALIDATION", "กรุณาเลือกไฟล์");
     if (file.size > MAX_UPLOAD_BYTES) throw new AppError("VALIDATION", "ไฟล์ใหญ่เกิน 5 MB");

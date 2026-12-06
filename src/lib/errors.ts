@@ -9,6 +9,7 @@ export type AppErrorCode =
   | "VALIDATION"
   | "CONFLICT"
   | "INSUFFICIENT_STOCK"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 const DEFAULT_MESSAGES_TH: Record<AppErrorCode, string> = {
@@ -18,6 +19,7 @@ const DEFAULT_MESSAGES_TH: Record<AppErrorCode, string> = {
   VALIDATION: "ข้อมูลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง",
   CONFLICT: "ข้อมูลนี้ถูกใช้งานอยู่แล้ว",
   INSUFFICIENT_STOCK: "สต๊อกคงเหลือไม่เพียงพอ",
+  RATE_LIMITED: "ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่",
   INTERNAL: "ไม่สามารถบันทึกรายการได้ กรุณาลองใหม่",
 };
 
@@ -76,6 +78,7 @@ const HTTP_STATUS: Record<AppErrorCode, number> = {
   VALIDATION: 400,
   CONFLICT: 409,
   INSUFFICIENT_STOCK: 409,
+  RATE_LIMITED: 429,
   INTERNAL: 500,
 };
 

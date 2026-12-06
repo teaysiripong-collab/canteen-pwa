@@ -1,0 +1,52 @@
+# Canteen ERP: PostgreSQL + one-shot migration + the app.
+# Copy .env.docker.example to .env (same folder), fill it in, then:
+#   docker compose up -d --build
+# The app listens on 127.0.0.1:3000 only. Put an HTTPS reverse proxy (Caddy, nginx) in front of
+# it; never publish port 3000 or 5432 to the internet. See docs/deploy-docker.md.
+name: canteen
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: canteen
+      POSTGRES_USER: canteen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U canteen -d canteen"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: { context: ., target: migrator }
+    environment:
+      DATABASE_URL: postgres://canteen:${POSTGRES_PASSWORD}@db:5432/canteen
+      ADMIN_EMAIL: ${ADMIN_EMAIL:?set ADMIN_EMAIL in .env}
+      ADMIN_NAME: ${ADMIN_NAME:-ผู้ดูแลระบบ}
+      ORG_NAME: ${ORG_NAME:-Company Canteen}
+    depends_on:
+      db: { condition: service_healthy }
+    restart: "no"
+
+  app:
+    build:
+      context: .
+      target: runner
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL:-}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY:-}
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://canteen:${POSTGRES_PASSWORD}@db:5432/canteen
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-3000}:3000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  pgdata:

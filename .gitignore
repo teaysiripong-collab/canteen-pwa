@@ -19,3 +19,10 @@ yarn-error.log*
 next-env.d.ts
 tsconfig.tsbuildinfo
 .vercel
+
+# Database backups (contain real data)
+backups/
+
+# Playwright
+test-results/
+playwright-report/

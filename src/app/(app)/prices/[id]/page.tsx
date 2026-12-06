@@ -4,7 +4,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { requirePagePermission } from "@/lib/auth/page-guard";
 import { formatThaiDate } from "@/lib/date";
 import { PERMISSIONS } from "@/lib/permissions";
-import { formatQty } from "@/lib/quantity";
+import { formatMoney } from "@/lib/quantity";
 import { getPriceList } from "@/services/price-list-service";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export default async function PriceListPage({ params }: { params: Promise<{ id: 
                 <th className="px-4 py-2 font-medium">วัตถุดิบ</th>
                 <th className="px-4 py-2 font-medium">ชื่อในไฟล์</th>
                 <th className="px-4 py-2 font-medium">หน่วย</th>
-                <th className="px-4 py-2 text-right font-medium">ราคา (บาท)</th>
+                <th className="px-4 py-2 text-right font-medium">ราคา/หน่วย</th>
               </tr>
             </thead>
             <tbody>
@@ -45,7 +45,7 @@ export default async function PriceListPage({ params }: { params: Promise<{ id: 
                   </td>
                   <td className="px-4 py-1.5 text-ink-muted">{line.sourceName ?? "—"}</td>
                   <td className="px-4 py-1.5">{line.unitName}</td>
-                  <td className="px-4 py-1.5 text-right tabular-nums">{formatQty(line.unitPrice, 2)}</td>
+                  <td className="px-4 py-1.5 text-right tabular-nums">{formatMoney(line.unitPrice)}</td>
                 </tr>
               ))}
             </tbody>

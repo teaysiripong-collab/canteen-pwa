@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db } from "@/database/client";
@@ -9,7 +9,13 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { actionSuccess, toActionError, AppError, type ActionResult } from "@/lib/errors";
 import { DEV_AUTH_COOKIE, isDevAuthEnabled, isSupabaseAuthConfigured } from "@/lib/supabase/config";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { RateLimiter, clientIp, thaiRetryMessage } from "@/lib/rate-limit";
 import { writeAuditLog } from "@/services/audit-service";
+
+// Password guessing: 5 tries per account per address, and 30 per address across accounts,
+// in 15 minutes. A successful sign-in clears the account's count.
+const accountAttempts = new RateLimiter({ limit: 5, windowMs: 15 * 60_000 });
+const addressAttempts = new RateLimiter({ limit: 30, windowMs: 15 * 60_000 });
 
 async function recordLogin(email: string) {
   const [account] = await db
@@ -45,6 +51,12 @@ export async function signInAction(
       });
     }
 
+    const ip = clientIp(await headers());
+    const accountKey = `${ip}|${email}`;
+    for (const check of [addressAttempts.hit(ip), accountAttempts.hit(accountKey)]) {
+      if (!check.ok) throw new AppError("RATE_LIMITED", thaiRetryMessage(check.retryAfterSeconds));
+    }
+
     const supabase = await createSupabaseServerClient();
 
     if (supabase) {
@@ -74,6 +86,7 @@ export async function signInAction(
       throw new AppError("INTERNAL", "ระบบยังไม่ได้ตั้งค่าการเข้าสู่ระบบ กรุณาติดต่อผู้ดูแลระบบ");
     }
 
+    accountAttempts.reset(accountKey);
     await recordLogin(email);
     return actionSuccess();
   } catch (error) {
