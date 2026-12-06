@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import type { DbExecutor } from "@/database/client";
 import { todayIso } from "@/lib/date";
-import { isUniqueViolation } from "@/lib/errors";
+import { isUniqueViolation, postgresErrorOf } from "@/lib/errors";
 import { getSetting } from "./settings-service";
 
 export type DocumentKind =
@@ -83,9 +83,6 @@ export async function retryOnDuplicateNumber<T>(
 
 /** Only a clash on the document-number index is worth retrying; anything else is a real error. */
 function isDocumentNumberConflict(error: unknown): boolean {
-  const constraint =
-    typeof error === "object" && error !== null && "constraint_name" in error
-      ? String((error as { constraint_name?: unknown }).constraint_name)
-      : "";
+  const constraint = postgresErrorOf(error)?.constraint_name ?? "";
   return constraint.endsWith("_number_key");
 }

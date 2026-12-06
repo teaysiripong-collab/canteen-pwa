@@ -35,3 +35,22 @@ describe("toActionError", () => {
     expect(result.message).not.toContain("users_email_key");
   });
 });
+
+describe("isUniqueViolation behind a wrapped driver error", () => {
+  it("finds the SQLSTATE on the cause chain, as Drizzle >= 0.44 reports it", async () => {
+    const { isUniqueViolation, postgresErrorOf } = await import("@/lib/errors");
+    const driverError = Object.assign(new Error("duplicate key"), {
+      code: "23505",
+      constraint_name: "purchase_orders_org_number_key",
+    });
+    const wrapped = new Error("Failed query: insert ...", { cause: driverError });
+
+    expect(isUniqueViolation(wrapped)).toBe(true);
+    expect(postgresErrorOf(wrapped)?.constraint_name).toBe("purchase_orders_org_number_key");
+  });
+
+  it("does not mistake an AppError code for a SQLSTATE", async () => {
+    const { AppError, isUniqueViolation } = await import("@/lib/errors");
+    expect(isUniqueViolation(new AppError("CONFLICT"))).toBe(false);
+  });
+});

@@ -89,12 +89,28 @@ export function httpStatusFor(error: unknown): number {
   return error instanceof AppError ? HTTP_STATUS[error.code] : 500;
 }
 
+/**
+ * The Postgres error behind a failed query. Drizzle (>= 0.44) wraps driver errors in its own
+ * `DrizzleQueryError` and keeps the original as `cause`, so the SQLSTATE and constraint name
+ * are one or more levels down. Walking the chain keeps every caller working whichever way
+ * the error arrives.
+ */
+export function postgresErrorOf(
+  error: unknown,
+): { code?: string; constraint_name?: string } | null {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && typeof current === "object" && current !== null; depth += 1) {
+    if ("code" in current && typeof (current as { code?: unknown }).code === "string") {
+      const code = (current as { code: string }).code;
+      // SQLSTATE codes are five characters; AppError codes are words and are skipped.
+      if (/^[0-9A-Z]{5}$/.test(code)) return current as { code: string; constraint_name?: string };
+    }
+    current = (current as { cause?: unknown }).cause;
+  }
+  return null;
+}
+
 /** Maps Postgres unique-violation errors onto a Thai message instead of leaking SQL. */
 export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === "23505"
-  );
+  return postgresErrorOf(error)?.code === "23505";
 }
