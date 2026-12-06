@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { isValidIsoDate } from "@/lib/date";
 import { exportVendorWorkbook } from "@/services/order-bill-service";
 import { excelError, excelResponse } from "../excel-response";
 
 const querySchema = z
   .object({
     supplier: z.string().uuid(),
-    from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-    to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+    from: z.string().refine(isValidIsoDate),
+    to: z.string().refine(isValidIsoDate),
     location: z.string().uuid().optional(),
   })
   // Same 14-day ceiling as the screen: a supplier sheet is a week or two, not a year.

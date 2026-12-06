@@ -6,7 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/states";
 import { requirePagePermission } from "@/lib/auth/page-guard";
-import { formatThaiDate, todayIso } from "@/lib/date";
+import { formatThaiDate, isValidIsoDate, todayIso } from "@/lib/date";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatMoney } from "@/lib/quantity";
 import { getMasterDataOptions } from "@/repositories/master-data-repository";
@@ -22,7 +22,7 @@ export default async function BillDaySummaryPage({
 }) {
   const user = await requirePagePermission(PERMISSIONS.BILL_VIEW);
   const params = await searchParams;
-  const date = typeof params.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(params.date) ? params.date : todayIso();
+  const date = typeof params.date === "string" && isValidIsoDate(params.date) ? params.date : todayIso();
   const { locations } = await getMasterDataOptions(user.organizationId);
   const requested = typeof params.location === "string" ? params.location : "";
   const locationId =

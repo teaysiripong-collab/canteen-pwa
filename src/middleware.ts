@@ -3,7 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabaseConfig } from "@/lib/supabase/config";
 import { RateLimiter, clientIp } from "@/lib/rate-limit";
 
-// API routes (Excel and report downloads, health): 120 requests a minute per address.
+// API routes (Excel and report downloads, health): 120 requests a minute per address. Without a
+// proxy header there is no trustworthy address, so nothing is limited (local development).
 const apiRequests = new RateLimiter({ limit: 120, windowMs: 60_000 });
 
 /**
@@ -11,8 +12,9 @@ const apiRequests = new RateLimiter({ limit: 120, windowMs: 60_000 });
  * happens on the server in each page and service call, never here.
  */
 export async function middleware(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/api/")) {
-    const check = apiRequests.hit(clientIp(request.headers));
+  const ip = request.nextUrl.pathname.startsWith("/api/") ? clientIp(request.headers) : null;
+  if (ip) {
+    const check = apiRequests.hit(ip);
     if (!check.ok) {
       return NextResponse.json(
         { error: "ทำรายการบ่อยเกินไป กรุณารอสักครู่แล้วลองใหม่" },

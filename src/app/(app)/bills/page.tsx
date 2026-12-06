@@ -8,7 +8,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { EmptyState } from "@/components/ui/states";
 import { requirePagePermission } from "@/lib/auth/page-guard";
-import { addDays, formatThaiDate, todayIso } from "@/lib/date";
+import { addDays, formatThaiDate, isValidIsoDate, todayIso } from "@/lib/date";
 import { PERMISSIONS, hasPermission } from "@/lib/permissions";
 import { formatMoney, sumQty } from "@/lib/quantity";
 import { getMasterDataOptions } from "@/repositories/master-data-repository";
@@ -22,7 +22,7 @@ import { listOrderBills } from "@/services/order-bill-service";
 
 export const dynamic = "force-dynamic";
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ISO = { test: isValidIsoDate };
 
 export default async function BillsPage({
   searchParams,

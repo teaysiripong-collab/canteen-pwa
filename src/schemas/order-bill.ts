@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidIsoDate } from "@/lib/date";
 import { optionalNonNegativeQtySchema, optionalTextSchema, uuidSchema } from "./common";
 
 export const orderBillStatuses = ["DRAFT", "CONFIRMED", "CANCELLED"] as const;
@@ -16,7 +17,7 @@ export const ORDER_BILL_STATUS_TONES: Record<OrderBillStatus, "muted" | "warning
   CANCELLED: "muted",
 };
 
-const isoDateSchema = z.string().trim().regex(/^\d{4}-\d{2}-\d{2}$/, "รูปแบบวันที่ไม่ถูกต้อง");
+const isoDateSchema = z.string().trim().refine(isValidIsoDate, "วันที่ไม่ถูกต้อง");
 
 /** Bills are typed by hand; a ceiling keeps a malformed request from being validated at length. */
 export const MAX_BILL_LINES = 400;

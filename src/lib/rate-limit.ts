@@ -40,6 +40,16 @@ export class RateLimiter {
     };
   }
 
+  /** Says whether `key` is already over the limit, without counting this as an attempt. */
+  check(key: string): RateLimitResult {
+    const now = this.now();
+    const bucket = this.buckets.get(key);
+    if (!bucket || bucket.resetAt <= now || bucket.count < this.rule.limit) {
+      return { ok: true, remaining: this.rule.limit - (bucket && bucket.resetAt > now ? bucket.count : 0), retryAfterSeconds: 0 };
+    }
+    return { ok: false, remaining: 0, retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)) };
+  }
+
   /** Forgets a key, e.g. after a successful sign-in. */
   reset(key: string) {
     this.buckets.delete(key);
@@ -56,14 +66,14 @@ export class RateLimiter {
 }
 
 /**
- * The client address as the reverse proxy reports it. Only the first X-Forwarded-For hop is
- * used, and only because the app is meant to run behind a proxy that sets it (see the Docker
- * guide); without a proxy the header can be forged, which weakens — but does not remove — the
- * per-account limit on sign-in.
+ * The client address as our reverse proxy reports it: the LAST X-Forwarded-For entry, which is
+ * the one the proxy appended itself. Earlier entries come from the client and can be forged, so
+ * they are never used. Without a proxy (local development) the result is null and callers skip
+ * address-based limits rather than lump every request into one bucket.
  */
-export function clientIp(headers: Headers): string {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  return forwarded || headers.get("x-real-ip")?.trim() || "unknown";
+export function clientIp(headers: Headers): string | null {
+  const hops = headers.get("x-forwarded-for")?.split(",").map((hop) => hop.trim()).filter(Boolean) ?? [];
+  return hops.at(-1) || headers.get("x-real-ip")?.trim() || null;
 }
 
 export const thaiRetryMessage = (seconds: number) =>

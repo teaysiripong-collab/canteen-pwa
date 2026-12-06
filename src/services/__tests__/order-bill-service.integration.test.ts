@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, like } from "drizzle-orm";
+import postgres from "postgres";
 import { PERMISSIONS, type PermissionCode, type RoleCode } from "@/lib/permissions";
 
 /**
@@ -457,6 +458,51 @@ describe("copying a bill", () => {
     expect(result.bill.billDate).toBe(TUESDAY);
     expect(result.lines.map((entry) => entry.quantitiesText)).toEqual(["30+20", "300+250"]);
     expect(result.lines.every((entry) => !entry.priceOverridden)).toBe(true);
+  });
+
+  it("leaves out an item switched off since, and says so, instead of refusing the copy", async () => {
+    const source = await bills.createOrderBill(
+      billInput({ lines: [line(), line({ itemId: ids.egg, unitId: ids.fong, quantities: "300+250" })] }),
+    );
+    await db.update(items).set({ isActive: false }).where(eq(items.id, ids.egg));
+    try {
+      const copy = await bills.copyOrderBill({ fromBillId: source.billId, billDate: TUESDAY });
+      const result = await detail(copy.billId);
+      expect(result.lines.map((entry) => entry.itemId)).toEqual([ids.chicken]);
+      expect(result.bill.note).toContain("ไข่ไก่ (ทดสอบบิล)");
+    } finally {
+      await db.update(items).set({ isActive: true }).where(eq(items.id, ids.egg));
+    }
+  });
+});
+
+describe("cancelling", () => {
+  it("does not cancel a bill a manager confirmed while the cancel was in flight", async () => {
+    const { billId } = await bills.createOrderBill(billInput());
+    // A second connection plays the manager: it holds the row while "confirming" it.
+    const manager = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+    try {
+      const reserved = await manager.reserve();
+      await reserved`begin`;
+      await reserved`select id from order_bills where id = ${billId} for update`;
+
+      // The store user (no bill.confirm) reads the bill as DRAFT, then waits on the row lock.
+      actor.permissions = [PERMISSIONS.BILL_MANAGE];
+      const cancelling = bills.cancelOrderBill(billId, "ทดสอบการแข่งกัน").then(
+        () => "cancelled",
+        (error: { code?: string }) => error.code,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await reserved`update order_bills set status = 'CONFIRMED', version = version + 1 where id = ${billId}`;
+      await reserved`commit`;
+      reserved.release();
+
+      expect(await cancelling).toBe("CONFLICT");
+      const [row] = await db.select({ status: orderBills.status }).from(orderBills).where(eq(orderBills.id, billId));
+      expect(row!.status).toBe("CONFIRMED");
+    } finally {
+      await manager.end();
+    }
   });
 });
 

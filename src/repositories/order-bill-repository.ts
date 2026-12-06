@@ -31,14 +31,15 @@ export async function getBillEditorOptions(organizationId: string, billDate: str
       .where(and(eq(items.organizationId, organizationId), eq(items.isActive, true)))
       .orderBy(asc(items.nameTh)),
     db
-      .select({ id: units.id, code: units.code, nameTh: units.nameTh })
+      // Inactive ones too, flagged: a saved line may still point at one, and the editor must
+      // show what will really be saved rather than fall back to the first option.
+      .select({ id: units.id, code: units.code, nameTh: units.nameTh, isActive: units.isActive })
       .from(units)
-      .where(eq(units.isActive, true))
       .orderBy(asc(units.nameTh)),
     db
-      .select({ id: suppliers.id, code: suppliers.code, nameTh: suppliers.nameTh })
+      .select({ id: suppliers.id, code: suppliers.code, nameTh: suppliers.nameTh, isActive: suppliers.isActive })
       .from(suppliers)
-      .where(and(eq(suppliers.organizationId, organizationId), eq(suppliers.isActive, true)))
+      .where(eq(suppliers.organizationId, organizationId))
       .orderBy(asc(suppliers.nameTh)),
     listMealPeriods(organizationId),
   ]);

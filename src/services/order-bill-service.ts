@@ -474,7 +474,7 @@ export async function cancelOrderBill(billId: string, reason: string) {
       throw new AppError("FORBIDDEN", "ยกเลิกบิลที่ยืนยันแล้วต้องใช้สิทธิ์ยืนยันบิล");
     }
 
-    await tx
+    const cancelled = await tx
       .update(orderBills)
       .set({
         status: "CANCELLED",
@@ -485,7 +485,11 @@ export async function cancelOrderBill(billId: string, reason: string) {
         updatedBy: user.id,
         updatedAt: new Date(),
       })
-      .where(eq(orderBills.id, billId));
+      // Only the bill as it was read: if someone confirmed it meanwhile, the permission check
+      // above was made against the wrong status, so this must not go through.
+      .where(and(eq(orderBills.id, billId), eq(orderBills.version, bill.version), eq(orderBills.status, bill.status)))
+      .returning({ id: orderBills.id });
+    if (cancelled.length === 0) throw STALE_VERSION();
 
     await writeAuditLog(tx, {
       organizationId: user.organizationId,
@@ -512,7 +516,30 @@ export async function copyOrderBill(input: CopyOrderBillInput) {
   const user = await requirePermission(PERMISSIONS.BILL_MANAGE);
 
   const source = await loadBill(db, user.organizationId, input.fromBillId);
-  const lines = await loadLines(db, source.id);
+  const sourceLines = await loadLines(db, source.id);
+
+  // An item switched off since the source bill cannot go on a new one. Leave it out and say so
+  // in the new bill's note, rather than refusing the whole copy.
+  const activeIds = new Set(
+    (
+      await db
+        .select({ id: items.id })
+        .from(items)
+        .where(
+          and(
+            eq(items.organizationId, user.organizationId),
+            eq(items.isActive, true),
+            inArray(items.id, [...new Set(sourceLines.map((line) => line.itemId))]),
+          ),
+        )
+    ).map((row) => row.id),
+  );
+  const lines = sourceLines.filter((line) => activeIds.has(line.itemId));
+  const skipped = [...new Set(sourceLines.filter((line) => !activeIds.has(line.itemId)).map((line) => line.itemName))];
+  const note = skipped.length
+    ? `ไม่ได้คัดลอก (วัตถุดิบถูกปิดใช้งาน): ${skipped.join(", ")}`.slice(0, 500)
+    : undefined;
+
   const prices = await resolvePrices(
     db,
     user.organizationId,
@@ -524,7 +551,7 @@ export async function copyOrderBill(input: CopyOrderBillInput) {
     locationId: input.locationId ?? source.locationId,
     billDate: input.billDate,
     slotId: input.slotId ?? source.slotId,
-    note: undefined,
+    note,
     lines: lines.map((line) => {
       const listPrice = prices.get(line.itemId)?.find((quote) => quote.unitId === line.unitId);
       return {
@@ -978,7 +1005,9 @@ export async function exportOrderBillWorkbook(billId: string) {
   });
 
   const slotCode = detail.bill.slotName.replace(/[^0-9]/g, "").slice(0, 4) || "slot";
-  return { buffer, filename: `bill_${detail.bill.locationCode}_${detail.bill.billDate}_${slotCode}.xlsx` };
+  // Codes may be Thai or hold quotes; a header can carry neither, so only ASCII letters stay.
+  const locationCode = detail.bill.locationCode.replace(/[^A-Za-z0-9_-]/g, "") || "loc";
+  return { buffer, filename: `bill_${locationCode}_${detail.bill.billDate}_${slotCode}.xlsx` };
 }
 
 export async function exportVendorWorkbook(filters: {
@@ -1016,6 +1045,6 @@ export async function exportVendorWorkbook(filters: {
     afterData: { format: "xlsx", from: filters.from, to: filters.to, rows: sheet.rows.length },
   });
 
-  const safeCode = supplier.code.replace(/[^A-Za-z0-9_-]/g, "");
+  const safeCode = supplier.code.replace(/[^A-Za-z0-9_-]/g, "") || "supplier";
   return { buffer, filename: `order_${safeCode}_${filters.from}_${filters.to}.xlsx` };
 }

@@ -12,10 +12,11 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { RateLimiter, clientIp, thaiRetryMessage } from "@/lib/rate-limit";
 import { writeAuditLog } from "@/services/audit-service";
 
-// Password guessing: 5 tries per account per address, and 30 per address across accounts,
-// in 15 minutes. A successful sign-in clears the account's count.
-const accountAttempts = new RateLimiter({ limit: 5, windowMs: 15 * 60_000 });
-const addressAttempts = new RateLimiter({ limit: 30, windowMs: 15 * 60_000 });
+// Password guessing. Only FAILED attempts count: 10 per account (whatever address they come
+// from) and 50 per address across accounts, in 15 minutes. A whole shift signing in from one
+// office network therefore never trips it, and a successful sign-in clears the account's count.
+const accountFailures = new RateLimiter({ limit: 10, windowMs: 15 * 60_000 });
+const addressFailures = new RateLimiter({ limit: 50, windowMs: 15 * 60_000 });
 
 async function recordLogin(email: string) {
   const [account] = await db
@@ -52,17 +53,21 @@ export async function signInAction(
     }
 
     const ip = clientIp(await headers());
-    const accountKey = `${ip}|${email}`;
-    for (const check of [addressAttempts.hit(ip), accountAttempts.hit(accountKey)]) {
-      if (!check.ok) throw new AppError("RATE_LIMITED", thaiRetryMessage(check.retryAfterSeconds));
+    for (const check of [accountFailures.check(email), ip ? addressFailures.check(ip) : null]) {
+      if (check && !check.ok) throw new AppError("RATE_LIMITED", thaiRetryMessage(check.retryAfterSeconds));
     }
+    const failed = (message: string) => {
+      accountFailures.hit(email);
+      if (ip) addressFailures.hit(ip);
+      return new AppError("UNAUTHENTICATED", message);
+    };
 
     const supabase = await createSupabaseServerClient();
 
     if (supabase) {
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) {
-        throw new AppError("UNAUTHENTICATED", "อีเมลหรือรหัสผ่านไม่ถูกต้อง");
+        throw failed("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
       }
     } else if (isDevAuthEnabled()) {
       const [account] = await db
@@ -72,7 +77,7 @@ export async function signInAction(
         .limit(1);
 
       if (!account || !account.isActive) {
-        throw new AppError("UNAUTHENTICATED", "ไม่พบผู้ใช้งานนี้ในระบบ");
+        throw failed("ไม่พบผู้ใช้งานนี้ในระบบ");
       }
 
       const cookieStore = await cookies();
@@ -86,7 +91,7 @@ export async function signInAction(
       throw new AppError("INTERNAL", "ระบบยังไม่ได้ตั้งค่าการเข้าสู่ระบบ กรุณาติดต่อผู้ดูแลระบบ");
     }
 
-    accountAttempts.reset(accountKey);
+    accountFailures.reset(email);
     await recordLogin(email);
     return actionSuccess();
   } catch (error) {

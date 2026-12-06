@@ -37,11 +37,23 @@ describe("RateLimiter", () => {
   });
 });
 
+describe("RateLimiter.check", () => {
+  it("looks without counting", () => {
+    const limiter = new RateLimiter({ limit: 2, windowMs: 1_000 }, () => 0);
+    expect(limiter.check("a").ok).toBe(true);
+    limiter.hit("a");
+    expect(limiter.check("a").ok).toBe(true);
+    limiter.hit("a");
+    expect(limiter.check("a")).toMatchObject({ ok: false, retryAfterSeconds: 1 });
+  });
+});
+
 describe("clientIp", () => {
-  it("takes the first forwarded hop", () => {
-    expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.5, 10.0.0.1" }))).toBe("203.0.113.5");
+  it("trusts only the hop our proxy appended, not what the client sent", () => {
+    // The client forged "1.2.3.4"; the proxy appended the real address last.
+    expect(clientIp(new Headers({ "x-forwarded-for": "1.2.3.4, 203.0.113.5" }))).toBe("203.0.113.5");
     expect(clientIp(new Headers({ "x-real-ip": "198.51.100.7" }))).toBe("198.51.100.7");
-    expect(clientIp(new Headers())).toBe("unknown");
+    expect(clientIp(new Headers())).toBeNull();
   });
 });
 

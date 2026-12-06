@@ -358,11 +358,13 @@ export function BillEditor({
                         value={line.unitId}
                         onChange={(event) => updateLine(line.key, { unitId: event.target.value })}
                       >
-                        {options.units.map((unit) => (
-                          <option key={unit.id} value={unit.id}>
-                            {unit.nameTh}
-                          </option>
-                        ))}
+                        {options.units
+                          .filter((unit) => unit.isActive || unit.id === line.unitId)
+                          .map((unit) => (
+                            <option key={unit.id} value={unit.id}>
+                              {unit.isActive ? unit.nameTh : `${unit.nameTh} (ปิดใช้งาน)`}
+                            </option>
+                          ))}
                       </Select>
                     </div>
 
@@ -376,11 +378,13 @@ export function BillEditor({
                         onChange={(event) => updateLine(line.key, { supplierId: event.target.value || null })}
                       >
                         <option value="">ไม่ระบุ</option>
-                        {options.suppliers.map((supplier) => (
-                          <option key={supplier.id} value={supplier.id}>
-                            {supplier.nameTh}
-                          </option>
-                        ))}
+                        {options.suppliers
+                          .filter((supplier) => supplier.isActive || supplier.id === line.supplierId)
+                          .map((supplier) => (
+                            <option key={supplier.id} value={supplier.id}>
+                              {supplier.isActive ? supplier.nameTh : `${supplier.nameTh} (ปิดใช้งาน)`}
+                            </option>
+                          ))}
                       </Select>
                     </div>
 

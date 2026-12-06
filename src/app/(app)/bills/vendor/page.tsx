@@ -5,7 +5,7 @@ import { DatePicker, Field, Select } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
 import { FormAlert, EmptyState } from "@/components/ui/states";
 import { requirePagePermission } from "@/lib/auth/page-guard";
-import { addDays, formatThaiDate, todayIso } from "@/lib/date";
+import { addDays, formatThaiDate, isValidIsoDate, todayIso } from "@/lib/date";
 import { PERMISSIONS } from "@/lib/permissions";
 import { formatQty } from "@/lib/quantity";
 import { getMasterDataOptions } from "@/repositories/master-data-repository";
@@ -13,7 +13,7 @@ import { getVendorOrderSheet } from "@/services/order-bill-service";
 
 export const dynamic = "force-dynamic";
 
-const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const ISO = { test: isValidIsoDate };
 const MAX_DAYS = 14;
 
 export default async function VendorSheetPage({
