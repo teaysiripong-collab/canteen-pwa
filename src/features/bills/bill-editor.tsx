@@ -401,7 +401,7 @@ export function BillEditor({
                       />
                       {line.unitPrice === "" ? (
                         <span className={listPrice ? "text-xs text-ink-muted" : "text-xs text-critical"}>
-                          {listPrice ? "ตามรายการราคา" : "ไม่มีในรายการราคา"}
+                          {listPrice ? "ตามรายการราคา" : "ต้องกรอกราคา"}
                         </span>
                       ) : null}
                     </div>

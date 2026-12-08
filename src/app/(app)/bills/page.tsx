@@ -83,7 +83,7 @@ export default async function BillsPage({
 
       <Card>
         <CardContent>
-          <form method="get" className="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
+          <form method="get" className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_1fr_1fr_auto] sm:items-end">
             <Field label="ตั้งแต่" htmlFor="from">
               <DatePicker id="from" name="from" defaultValue={from} />
             </Field>
@@ -110,7 +110,7 @@ export default async function BillsPage({
                 ))}
               </Select>
             </Field>
-            <Button type="submit" variant="secondary">
+            <Button type="submit" variant="secondary" className="col-span-2 sm:col-span-1">
               แสดง
             </Button>
           </form>
@@ -139,13 +139,13 @@ export default async function BillsPage({
             <section key={date} className="flex flex-col gap-2" aria-label={formatThaiDate(date)}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <h2 className="font-semibold text-ink">{formatThaiDate(date)}</h2>
-                <div className="flex items-baseline gap-3 text-sm">
-                  <span className="tabular-nums text-ink-muted">รวม {formatMoney(dayTotal)}</span>
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
+                  <span className="whitespace-nowrap tabular-nums text-ink-muted">รวม {formatMoney(dayTotal)}</span>
                   {locationsOnDay.map((id) => (
                     <Link
                       key={id}
                       href={`/bills/summary?date=${date}&location=${id}`}
-                      className="text-brand underline-offset-4 hover:underline"
+                      className="whitespace-nowrap text-brand underline-offset-4 hover:underline"
                     >
                       สรุปวัน {bills.find((bill) => bill.locationId === id)?.locationName}
                     </Link>
@@ -167,7 +167,9 @@ export default async function BillsPage({
                     meta={
                       <span className="tabular-nums">
                         {bill.lineCount} รายการ · {formatMoney(bill.total)}
-                        {bill.unpricedCount > 0 ? ` · ไม่มีราคา ${bill.unpricedCount}` : ""}
+                        {bill.unpricedCount > 0 ? (
+                          <span className="font-medium text-critical"> · ไม่มีราคา {bill.unpricedCount}</span>
+                        ) : null}
                       </span>
                     }
                   />
